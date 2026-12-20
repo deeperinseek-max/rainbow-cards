@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>每日彩虹卡靜心抽籤 - Rainbow Soul Cards</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Playfair+Display:ital,wght@0,500;0,700;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --aura-primary: #a855f7;
+            --aura-secondary: #ec4899;
+            --bg-dark: #0f172a;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', 'Noto Serif TC', sans-serif;
+            background-color: var(--bg-dark);
+            color: #f8fafc;
+            overflow-x: hidden;
+            min-height: 100dvh;
+            margin: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 動態七彩脈輪光暈背景層 */
+        #ambientBg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background: radial-gradient(circle at 50% 28%, #2e1065 0%, #0f172a 75%, #070b14 100%);
+            transition: background 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #ambientGlowOrb {
+            position: fixed;
+            top: 25%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 340px;
+            height: 340px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(168, 85, 247, 0.28) 0%, transparent 70%);
+            filter: blur(45px);
+            z-index: 0;
+            pointer-events: none;
+            transition: background 1.4s ease, transform 1.4s ease;
+        }
+
+        /* 粒子星光 Canvas */
+        #particleCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* 呼吸圓圈動態控制 (透過 JS 切換 scale 與光暈以精準配合標準/拍片模式) */
+        .breath-orb {
+            transition: transform cubic-bezier(0.4, 0, 0.2, 1), box-shadow ease, border-color ease;
+            transform: scale(0.86);
+            box-shadow: 0 0 25px rgba(168, 85, 247, 0.25), inset 0 0 20px rgba(236, 72, 153, 0.15);
+        }
+
+        .breath-orb.inhale {
+            transform: scale(1.22);
+            box-shadow: 0 0 65px rgba(236, 72, 153, 0.65), inset 0 0 30px rgba(251, 191, 36, 0.3);
+            border-color: rgba(244, 114, 182, 0.95);
+        }
+
+        .breath-orb.hold {
+            transform: scale(1.22);
+            box-shadow: 0 0 75px rgba(251, 191, 36, 0.6), inset 0 0 35px rgba(244, 114, 182, 0.35);
+            border-color: rgba(253, 224, 71, 0.95);
+        }
+
+        .breath-orb.exhale {
+            transform: scale(0.86);
+            box-shadow: 0 0 25px rgba(139, 92, 246, 0.3), inset 0 0 20px rgba(168, 85, 247, 0.15);
+            border-color: rgba(192, 132, 252, 0.45);
+        }
+
+        /* 外圈水波紋光環 */
+        @keyframes pulseRing {
+            0% { transform: scale(0.95); opacity: 0.6; }
+            100% { transform: scale(1.45); opacity: 0; }
+        }
+        .ripple-ring {
+            animation: pulseRing 3.5s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+        }
+
+        /* 3D 翻牌結構 */
+        .card-perspective {
+            perspective: 1400px;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.9s cubic-bezier(0.34, 1.45, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            inset: 0;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 1.75rem;
+            overflow: hidden;
+        }
+
+        /* 牌背設計：神聖幾何與金色星芒 */
+        .card-back {
+            background: linear-gradient(145deg, #13182b 0%, #1e1b4b 50%, #0f172a 100%);
+            border: 2px solid rgba(251, 191, 36, 0.55);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 0 30px rgba(251, 191, 36, 0.15);
+        }
+
+        .sacred-pattern {
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.14) 1.5px, transparent 1.5px),
+                radial-gradient(circle at 25% 25%, rgba(244, 114, 182, 0.1) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        @keyframes slowSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .spin-slow {
+            animation: slowSpin 28s linear infinite;
+        }
+
+        /* 牌面設計：高質感雙色漸層光澤卡 */
+        .card-front {
+            transform: rotateY(180deg);
+            background: linear-gradient(165deg, #ffffff 0%, #f8fafc 100%);
+            color: #1e293b;
+            box-shadow: 0 25px 55px -12px rgba(0, 0, 0, 0.55);
+        }
+
+        .font-serif-tc {
+            font-family: 'Noto Serif TC', serif;
+        }
+
+        .font-serif-en {
+            font-family: 'Playfair Display', serif;
+        }
+
+        /* 自訂捲軸 (用於解牌抽屜與紀錄視窗) */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+
+        /* Toast 動畫 */
+        .toast {
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+        }
+        .toast.hidden-toast {
+            opacity: 0;
+            transform: translate(-50%, 24px) scale(0.92);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between items-center relative px-4 py-4 sm:py-6">
+
+    <!-- 動態背景層與星光畫布 -->
+    <div id="ambientBg"></div>
+    <div id="ambientGlowOrb"></div>
+    <canvas id="particleCanvas"></canvas>
+
+    <!-- 頂部導覽與控制列 (極簡不干擾 9:16 拍片畫面) -->
+    <header class="z-20 w-full max-w-md flex items-center justify-between pt-1">
+        <!-- 左側：拍片速度切換 (標準 4s / Reels快節奏 2s) -->
+        <button id="paceToggleBtn" title="切換呼吸節奏（拍片可用快節奏）" class="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 text-[11px] font-medium text-purple-100 flex items-center gap-1.5 transition active:scale-95">
+            <i class="fa-solid fa-gauge-high text-amber-300"></i>
+            <span id="paceLabel">標準節奏</span>
+        </button>
+
+        <!-- 中央：品牌微標 (點擊星號可開啟拍片指定選牌器) -->
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] tracking-widest text-amber-200/90 uppercase">
+            <button id="secretFilmingTrigger" class="hover:scale-125 transition focus:outline-none" title="拍片指定選牌">
+                <i class="fa-solid fa-sparkles text-amber-300"></i>
+            </button>
+            <span>Rainbow Soul</span>
+        </div>
+
+        <!-- 右側：音效開關 & 抽牌紀錄 -->
+        <div class="flex items-center gap-2">
+            <button id="soundToggleBtn" title="開啟/關閉療癒頌缽音效" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 text-purple-100 flex items-center justify-center text-xs transition active:scale-95">
+                <i id="soundIcon" class="fa-solid fa-volume-high text-amber-300"></i>
+            </button>
+            <button id="historyBtn" title="查看抽牌紀錄" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 text-purple-100 flex items-center justify-center text-xs transition active:scale-95 relative">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span id="historyBadge" class="hidden absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-pink-500 text-[9px] font-bold flex items-center justify-center text-white">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主標題區 -->
+    <div class="z-10 text-center mt-2 mb-1">
+        <h1 class="text-2xl sm:text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-amber-200 via-pink-200 to-purple-200 tracking-wider font-serif-tc">
+            每日彩虹卡靜心抽籤
+        </h1>
+    </div>
+
+    <!-- 核心互動舞台 -->
+    <main class="z-10 w-full max-w-md my-auto flex flex-col items-center justify-center flex-1 py-2">
+
+        <!-- ================= 階段一：深呼吸靜心儀式 ================= -->
+        <section id="breathSection" class="w-full flex flex-col items-center text-center transition-all duration-700">
+            <p class="text-base sm:text-lg font-medium text-purple-100/95 mb-6 tracking-wide font-serif-tc leading-relaxed px-2">
+                抽牌前，請先深呼吸 3 次，讓心沉澱下來
+            </p>
+
+            <!-- 呼吸光環容器 -->
+            <div class="relative flex items-center justify-center my-4 w-64 h-64">
+                <!-- 外圍擴散光圈 -->
+                <div class="ripple-ring absolute w-52 h-52 rounded-full border border-pink-300/30 pointer-events-none"></div>
+                
+                <!-- 核心呼吸圓 -->
+                <div id="breathOrb" class="breath-orb w-52 h-52 sm:w-56 sm:h-56 rounded-full border-2 border-purple-300/50 flex flex-col items-center justify-center bg-gradient-to-br from-purple-900/40 via-fuchsia-900/30 to-slate-900/50 backdrop-blur-md relative">
+                    <span id="breathPhaseText" class="text-lg sm:text-xl font-medium tracking-widest text-pink-200 mb-1.5 font-serif-tc">準備吸氣...</span>
+                    <span id="breathCountText" class="text-4xl sm:text-5xl font-bold text-white tracking-wider">1 <span class="text-xl text-white/50 font-normal">/ 3</span></span>
+                    <span id="breathSubText" class="text-[11px] text-purple-200/60 mt-2 tracking-widest uppercase">Inhale · Hold · Exhale</span>
+                </div>
+            </div>
+
+            <!-- 解鎖按鈕與略過選項 -->
+            <div class="mt-6 flex flex-col items-center min-h-[76px] justify-center">
+                <div id="startDrawBtnContainer" class="opacity-0 pointer-events-none transition-all duration-700 transform translate-y-3">
+                    <button id="startDrawBtn" class="px-8 py-3.5 rounded-full bg-gradient-to-r from-amber-400 via-pink-500 to-purple-600 text-white font-semibold text-base sm:text-lg shadow-[0_0_30px_rgba(236,72,153,0.5)] hover:brightness-110 active:scale-95 transition flex items-center gap-2.5">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> 我準備好了，開始抽牌
+                    </button>
+                </div>
+
+                <button id="skipBreathBtn" class="mt-3 text-xs text-purple-200/45 hover:text-purple-200/80 underline underline-offset-4 transition">
+                    直接進入抽牌
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= 階段二：3D 翻牌與雙語卡片 ================= -->
+        <section id="cardSection" class="w-full flex-col items-center justify-center hidden opacity-0 transition-all duration-700">
+            
+            <!-- 翻牌引導提示 -->
+            <p id="flipHint" class="text-sm text-amber-200/90 mb-3 animate-pulse flex items-center gap-2 font-medium tracking-wide">
+                <i class="fa-solid fa-hand-pointer"></i> 輕觸卡片，揭曉今日靈魂訊息
+            </p>
+
+            <!-- 3D 卡片主體 (比例針對手機 9:16 最佳化) -->
+            <div class="card-perspective w-[290px] sm:w-[320px] h-[430px] sm:h-[455px] cursor-pointer" id="cardContainer">
+                <div id="cardInner" class="card-inner">
+                    
+                    <!-- 卡片背面：神聖幾何與星光 -->
+                    <div class="card-face card-back sacred-pattern flex flex-col items-center justify-between p-6">
+                        <div class="w-full border-b border-amber-400/25 pb-2.5 flex justify-between items-center text-amber-300/70 text-[11px] tracking-widest">
+                            <span>RAINBOW ORACLE</span>
+                            <i class="fa-solid fa-star text-[10px]"></i>
+                        </div>
+                        
+                        <div class="flex flex-col items-center justify-center my-auto relative">
+                            <!-- 旋轉外環 -->
+                            <div class="spin-slow w-36 h-36 rounded-full border border-dashed border-amber-300/35 flex items-center justify-center"></div>
+                            <!-- 內層光輪 -->
+                            <div class="absolute w-24 h-24 rounded-full border border-amber-300/50 bg-amber-400/10 backdrop-blur-sm flex items-center justify-center shadow-[0_0_30px_rgba(251,191,36,0.25)]">
+                                <i class="fa-solid fa-sun text-4xl text-amber-300"></i>
+                            </div>
+                            <span class="text-[11px] tracking-[0.25em] text-amber-200/75 mt-5 uppercase">Soul Transformation</span>
+                        </div>
+
+                        <div class="w-full border-t border-amber-400/25 pt-2.5 flex justify-between items-center text-amber-300/70 text-[11px] tracking-widest">
+                            <i class="fa-solid fa-heart text-[10px]"></i>
+                            <span>150 CARDS</span>
+                        </div>
+                    </div>
+
+                    <!-- 卡片正面：雙色柔和漸層 + 頂部標籤 + 中英雙語 -->
+                    <div id="cardFront" class="card-face card-front flex flex-col justify-between p-6 sm:p-7 relative border-[3px] border-white">
+                        <!-- 頂部光暈裝飾條 -->
+                        <div id="cardTopAccent" class="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-purple-500 to-pink-500"></div>
+
+                        <!-- 卡片頂部：主題標籤與顏色屬性 -->
+                        <div class="flex justify-between items-center pt-1 gap-2">
+                            <span id="cardThemeTag" class="px-3 py-1 rounded-full text-xs font-bold tracking-wide text-white shadow-sm flex items-center gap-1.5 truncate">
+                                <!-- JS 動態填入 -->
+                            </span>
+                            <span id="cardIdTag" class="text-xs font-bold text-slate-400 tracking-wider shrink-0">#001</span>
+                        </div>
+
+                        <!-- 卡片中央：中文語錄 (大字體、高質感襯線排版) -->
+                        <div class="my-auto py-3 text-center flex flex-col items-center justify-center">
+                            <i id="quoteIconTop" class="fa-solid fa-quote-left text-2xl mb-2 opacity-25"></i>
+                            <p id="cardZhText" class="text-[21px] sm:text-[23px] font-bold font-serif-tc text-slate-800 leading-[1.65] tracking-wide px-1">
+                                <!-- 中文語錄 -->
+                            </p>
+                            <i id="quoteIconBottom" class="fa-solid fa-quote-right text-2xl mt-2 opacity-25"></i>
+                        </div>
+
+                        <!-- 卡片下方：英文語錄 (優雅字體與細緻分隔線) -->
+                        <div class="border-t border-slate-200/80 pt-3.5 text-center">
+                            <p id="cardEnText" class="text-xs sm:text-[13px] font-serif-en italic text-slate-600 leading-relaxed font-medium">
+                                <!-- 英文語錄 -->
+                            </p>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 翻牌後的互動區：線上解牌指引 + 複製 + 重抽 -->
+            <div id="actionButtons" class="mt-5 w-full max-w-[320px] flex flex-col gap-2.5 opacity-0 transition-all duration-700 pointer-events-none">
+                
+                <!-- 線上解牌與脈輪指引按鈕 (適合拍片解牌或自我覺察) -->
+                <button id="guideBtn" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400/20 to-pink-500/20 hover:from-amber-400/30 hover:to-pink-500/30 backdrop-blur-md border border-amber-300/40 text-amber-100 font-semibold text-sm transition flex items-center justify-center gap-2 shadow-lg active:scale-95">
+                    <i class="fa-solid fa-book-open-reader text-amber-300"></i> 線上解牌與脈輪指引
+                </button>
+
+                <!-- 雙功能按鈕列 -->
+                <div class="flex gap-2.5 w-full">
+                    <button id="copyBtn" class="flex-1 py-2.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white font-medium text-xs sm:text-sm transition flex items-center justify-center gap-1.5 active:scale-95">
+                        <i class="fa-regular fa-copy"></i> 複製今日祝福
+                    </button>
+                    <button id="resetBtn" class="flex-1 py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-purple-100 font-medium text-xs sm:text-sm transition flex items-center justify-center gap-1.5 active:scale-95">
+                        <i class="fa-solid fa-rotate-right"></i> 再次靜心抽牌
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 頁尾微字 -->
+    <footer class="z-10 text-center text-[11px] text-purple-200/45 pb-1">
+        <p>願彩虹之光指引你內心的平靜與力量 ✨</p>
+    </footer>
+
+    <!-- ================= 彈窗 1：線上解牌與脈輪指引 ================= -->
+    <div id="guideModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4 transition-opacity">
+        <div class="bg-slate-900/95 border border-white/15 rounded-3xl w-full max-w-md p-6 shadow-2xl text-left relative max-h-[82dvh] overflow-y-auto">
+            <button id="closeGuideBtn" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            
+            <div class="flex items-center gap-2 mb-3">
+                <span id="guideColorBadge" class="px-3 py-1 rounded-full text-xs font-bold text-white"></span>
+                <span id="guideChakraName" class="text-xs text-amber-300 font-medium tracking-wider"></span>
+            </div>
+
+            <h3 class="text-lg font-bold text-white font-serif-tc mb-3">✨ 今日靈魂解牌訊息</h3>
+            
+            <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 mb-4">
+                <p id="guideQuotePreview" class="text-sm font-serif-tc text-amber-100 leading-relaxed"></p>
+            </div>
+
+            <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
+                <div>
+                    <h4 class="text-xs font-bold text-pink-300 uppercase tracking-wider mb-1">🔮 能量色彩解讀</h4>
+                    <p id="guideChakraDesc"></p>
+                </div>
+                <div>
+                    <h4 class="text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1">🌿 今日靜心與行動建議</h4>
+                    <p id="guideActionAdvice"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 彈窗 2：抽牌歷史紀錄 ================= -->
+    <div id="historyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="bg-slate-900/95 border border-white/15 rounded-3xl w-full max-w-md p-6 shadow-2xl flex flex-col max-h-[80dvh]">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-white font-serif-tc flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-amber-300"></i> 靈魂抽牌紀錄
+                </h3>
+                <div class="flex items-center gap-2">
+                    <button id="clearHistoryBtn" class="text-xs text-rose-300/80 hover:text-rose-300 px-2 py-1">清空</button>
+                    <button id="closeHistoryBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="historyList" class="space-y-2.5 overflow-y-auto flex-1 pr-1">
+                <!-- JS 動態生成紀錄 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 彈窗 3：拍片專用指定選牌器 ================= -->
+    <div id="filmingModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-amber-400/30 rounded-3xl w-full max-w-md p-5 shadow-2xl flex flex-col max-h-[82dvh]">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="text-base font-bold text-amber-300 flex items-center gap-2">
+                    <i class="fa-solid fa-video"></i> Reels 拍片指定選牌器
+                </h3>
+                <button id="closeFilmingBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">點選任一張卡牌後，系統將鎖定該牌供您錄製「線上抽牌與解牌」影片。</p>
+            
+            <!-- 顏色篩選按鈕 -->
+            <div id="colorFilterBar" class="flex flex-wrap gap-1.5 mb-3">
+                <button data-color="ALL" class="filter-chip px-2.5 py-1 rounded-full text-xs bg-amber-400 text-slate-900 font-bold">全部 (150)</button>
+                <button data-color="紅色" class="filter-chip px-2.5 py-1 rounded-full text-xs bg-white/10 text-slate-200">紅色</button>
+                <button data-color="橙色" class="filter-chip px-2.5 py-1 rounded-full text-xs bg-white/10 text-slate-200">橙色</button>
+                <button data-color="黃色" class="filter-chip px-2.5 py-1 rounded-full text-xs bg-white/10 text-slate-200">黃色</button>
+                <button data-color="綠色" class="filter-chip px-2.5 py-1 rounded-full text-xs bg-white/10 text-slate-200">綠色</button>
+                <button data-color="藍色" class="filter-chip px-2.5 py-1 rounded-full text-xs bg-white/10 text-slate-200">藍色</button>
+                <button data-color="靛藍色" class="filter-chip px-2.5 py-1 rounded-full text-xs bg-white/10 text-slate-200">靛藍色</button>
+                <button data-color="紫色" class="filter-chip px-2.5 py-1 rounded-full text-xs bg-white/10 text-slate-200">紫色</button>
+            </div>
+
+            <div id="filmingCardList" class="space-y-2 overflow-y-auto flex-1 pr-1">
+                <!-- JS 動態生成 150 張清單 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 複製成功提示 Toast -->
+    <div id="toast" class="toast hidden-toast fixed bottom-8 left-1/2 transform -translate-x-1/2 z-50 bg-slate-900/95 text-amber-300 border border-amber-400/40 px-5 py-2.5 rounded-full shadow-2xl backdrop-blur-lg flex items-center gap-2 text-sm font-medium whitespace-nowrap">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toastMsg">已複製今日祝福！✨</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 完整 150 筆《彩虹靈魂轉化卡》資料庫 (嚴格對照 Excel 原文)
+        // ==========================================
+        const rainbowCards = [
+            {"id": 1, "color": "綠色", "theme": "接納/自我愛護", "zh": "擁抱自己，不需要維持完美的假象才值得被尊重。", "en": "Embrace yourself; you don't need a perfect facade to deserve respect."},
+            {"id": 2, "color": "橙色", "theme": "豐盛/肯定", "zh": "心安理得地享受努力的成果。", "en": "Enjoy the fruits of your labor with a clear conscience."},
+            {"id": 3, "color": "靛藍色", "theme": "覺察/做自己", "zh": "靈魂的長河裡，每個人都在承擔自己的課題，只需做你自己。", "en": "In the river of souls, everyone carries their own lesson. Just be yourself."},
+            {"id": 4, "color": "紅色", "theme": "安全感/愛", "zh": "我很安全，值得被無條件愛著。", "en": "I am safe and worthy of being loved unconditionally."},
+            {"id": 5, "color": "橙色", "theme": "關係/允許", "zh": "允許自己在感情中獲得輕鬆與寵愛。", "en": "Allow yourself to receive ease and cherish in a relationship."},
+            {"id": 6, "color": "紫色", "theme": "釋放/自由", "zh": "每個靈魂都是自由的，無須背負前世感情債度過今生。", "en": "Every soul is free; you need not carry past-life debts today."},
+            {"id": 7, "color": "黃色", "theme": "界線/做自己", "zh": "你來到這世界是為了活出自己，不是為了拯救誰。", "en": "You came here to live as yourself, not to save anyone."},
+            {"id": 8, "color": "紅色", "theme": "家族療癒/轉化", "zh": "家族中傳承的受苦鏈條，可以在你這裡終結。", "en": "The chain of ancestral suffering can end with you."},
+            {"id": 9, "color": "綠色", "theme": "接納/自省", "zh": "原諒那個無法承載一切的自己，你已經做得很好了。", "en": "Forgive yourself for not bearing everything; you have done well."},
+            {"id": 10, "color": "黃色", "theme": "界線/社交", "zh": "即使我說「不」，我依然被友情接納。", "en": "Even when I say \"no,\" I am still accepted by friends."},
+            {"id": 11, "color": "紅色", "theme": "安全感/做自己", "zh": "你不需要討好所有人也能安全存活。", "en": "You can live safely without pleasing everyone."},
+            {"id": 12, "color": "橙色", "theme": "關係/吸引力", "zh": "今生的你可以吸引真正平等的靈魂夥伴。", "en": "In this life, you can attract truly equal soulmates."},
+            {"id": 13, "color": "橙色", "theme": "允許/療癒", "zh": "允許自己現在「很不OK」，就是療癒的開始。", "en": "Allowing yourself to feel \"not okay\" is where healing begins."},
+            {"id": 14, "color": "綠色", "theme": "療癒/釋放", "zh": "向創傷記憶致敬，然後溫柔地把它送回光中。", "en": "Honor traumatic memories, then gently return them to the light."},
+            {"id": 15, "color": "靛藍色", "theme": "智慧/寬恕", "zh": "靈魂每一次跌倒都是累積智慧，你早已被原諒。", "en": "Every fall builds wisdom; you have long been forgiven."},
+            {"id": 16, "color": "紫色", "theme": "臣服/靈感", "zh": "承認「我現在不知道怎麼辦」，大腦才能接收新靈感。", "en": "Admit \"I don't know,\" and your mind opens to new inspiration."},
+            {"id": 17, "color": "黃色", "theme": "力量/韌性", "zh": "你比想像中更有韌性，困境只是轉型期的陣痛。", "en": "You are resilient; hardships are just pains of transformation."},
+            {"id": 18, "color": "綠色", "theme": "釋放/清晰", "zh": "讓自己哭出來吧，悲傷會帶走無力，還你清晰眼界。", "en": "Let yourself cry; grief washes away weakness and brings clarity."},
+            {"id": 19, "color": "橙色", "theme": "關係/自主", "zh": "你有權利重新定義自己的親密關係。", "en": "You have the right to redefine your intimate relationships."},
+            {"id": 20, "color": "紫色", "theme": "轉化/結束", "zh": "當無力感達到頂峰，代表舊的靈魂契約已正式結束。", "en": "Peak helplessness marks the completion of old soul contracts."},
+            {"id": 21, "color": "黃色", "theme": "界線/尊重", "zh": "放手讓他們為自己的人生負責，才是最大的尊重。", "en": "Letting others take responsibility for their lives is true respect."},
+            {"id": 22, "color": "紫色", "theme": "臣服/釋放", "zh": "這本就不是你一人能扛的，把它交還給時間與造物主。", "en": "You can't carry it alone; surrender it to time and the Creator."},
+            {"id": 23, "color": "靛藍色", "theme": "成熟/智慧", "zh": "你的靈魂已經足夠成熟去解開這個結。", "en": "Your soul is mature enough to untie this knot."},
+            {"id": 24, "color": "紫色", "theme": "提升/轉化", "zh": "脫離不適合的頻率，是為了前往更高的平台。", "en": "Leaving unfit frequencies prepares you for a higher realm."},
+            {"id": 25, "color": "黃色", "theme": "力量/獨立", "zh": "現在的你有獨立生存與選擇朋友的能力。", "en": "You now have the power to live independently and choose friends."},
+            {"id": 26, "color": "綠色", "theme": "放手/關係", "zh": "在靈魂的旅行中，有些人只陪你走特定的某一程。", "en": "On the soul's journey, some only walk with you for a segment."},
+            {"id": 27, "color": "紅色", "theme": "重生/力量", "zh": "踩穩深淵的底部，那就是你重新發力的起點。", "en": "Stand firm at the rock bottom; it is your new starting point."},
+            {"id": 28, "color": "靛藍色", "theme": "覺察/休息", "zh": "極度的無力感，是身體在強迫你停下來休息。", "en": "Extreme helplessness is your body forcing you to rest."},
+            {"id": 29, "color": "紫色", "theme": "覺醒/轉化", "zh": "小我瓦解、靈魂甦醒，無力感是覺醒前夕的夜色。", "en": "Ego crumbles as the soul awakens; weakness precedes enlightenment."},
+            {"id": 30, "color": "紅色", "theme": "家族療癒/祝福", "zh": "你每一次嘗試，都在療癒祖先遺憾並轉化為祝福。", "en": "Your efforts heal ancestral regrets and turn into blessings."},
+            {"id": 31, "color": "黃色", "theme": "累積/肯定", "zh": "沒有任何一段努力會被浪費。", "en": "No effort is ever wasted."},
+            {"id": 32, "color": "綠色", "theme": "愛/療癒", "zh": "你擁有深愛的能力，心碎的地方正是光照進來的地方。", "en": "You can love deeply; where heart breaks, light enters."},
+            {"id": 33, "color": "綠色", "theme": "釋放/前行", "zh": "流下眼淚，然後把悲傷留在過去。", "en": "Shed your tears, and leave sadness in the past."},
+            {"id": 34, "color": "綠色", "theme": "愛/力量", "zh": "真摯的愛永遠不會消失，它已化為你內在的力量。", "en": "Sincere love never vanishes; it becomes your inner strength."},
+            {"id": 35, "color": "橙色", "theme": "內在小孩/愛", "zh": "承認家庭的不完美，親自成為無條件愛自己的父母。", "en": "Accept family flaws, and parent yourself with unconditional love."},
+            {"id": 36, "color": "綠色", "theme": "同理/理解", "zh": "父母也是帶傷長大的孩子，理解會轉化為深刻同理。", "en": "Parents are wounded children too; understanding breeds empathy."},
+            {"id": 37, "color": "靛藍色", "theme": "智慧/圓滿", "zh": "當靈魂課題完成，遺憾就會轉化為深邃的智慧。", "en": "When lessons complete, regret turns into profound wisdom."},
+            {"id": 38, "color": "綠色", "theme": "感恩/珍惜", "zh": "感謝他們曾陪伴的時光，美好的回憶依然屬於你。", "en": "Thank them for the past; good memories remain yours."},
+            {"id": 39, "color": "綠色", "theme": "信任/開啟", "zh": "不必對所有人關上心門，今生的你有能力辨識真心。", "en": "Don't close your heart; you can recognize sincerity now."},
+            {"id": 40, "color": "綠色", "theme": "祝福/希望", "zh": "這次的離去，只是為了下一次在更高處的相遇。", "en": "This departure is just preparing for a higher reunion."},
+            {"id": 41, "color": "綠色", "theme": "淨化/療癒", "zh": "眼淚是心靈的洗禮，洗刷積累在細胞深處的疲憊。", "en": "Tears wash the soul, cleansing deep cellular exhaustion."},
+            {"id": 42, "color": "紅色", "theme": "釋放/家族系統", "zh": "允許自己感受悲傷，整個家族系統都在獲得釋放。", "en": "Allowing yourself to feel grief releases the entire family system."},
+            {"id": 43, "color": "綠色", "theme": "力量/覺察", "zh": "穿過悲傷的迷霧，你將看見自己堅不可摧的靈魂。", "en": "Through the fog of grief, you will see your unbreakable soul."},
+            {"id": 44, "color": "靛藍色", "theme": "成長/轉念", "zh": "焦慮代表你正在跨出舒適圈，是成長發生的聲音。", "en": "Anxiety means leaving comfort zones; it is the sound of growth."},
+            {"id": 45, "color": "紅色", "theme": "安全感/豐盛", "zh": "溫柔地提醒自己：現在物資充沛，我很安全。", "en": "Gently remind yourself: resources are abundant, and I am safe."},
+            {"id": 46, "color": "黃色", "theme": "力量/安全感", "zh": "現在的你可以安全地展現影響力並獲得保護。", "en": "You can now safely show your influence and be protected."},
+            {"id": 47, "color": "綠色", "theme": "自我愛護/當下", "zh": "專注於今天愛自己，而不是害怕他們的離開。", "en": "Focus on loving yourself today instead of fearing their departure."},
+            {"id": 48, "color": "橙色", "theme": "愛情/創造力", "zh": "你有能力寫下完全不同的愛情劇本。", "en": "You have the power to write a completely different love script."},
+            {"id": 49, "color": "綠色", "theme": "真愛/平靜", "zh": "真正的愛會帶來更大的自由與平靜。", "en": "True love brings greater freedom and peace."},
+            {"id": 50, "color": "黃色", "theme": "界線/做自己", "zh": "他們的期待是他們的課題，你的任務是活出自己。", "en": "Their expectations are their lessons; your task is to live fully."},
+            {"id": 51, "color": "橙色", "theme": "創造力/意識", "zh": "你的意識與選擇，才是決定生命的實體建築師。", "en": "Your consciousness and choices are the true architects of life."},
+            {"id": 52, "color": "紅色", "theme": "突破/家族", "zh": "你打破陳腐舊規，正是為了帶領家族走向進步。", "en": "Breaking outdated rules guides your family toward progress."},
+            {"id": 53, "color": "綠色", "theme": "友誼/真實", "zh": "值得留下的朋友，愛的是你帶有瑕疵卻真實的樣子。", "en": "True friends love your flawed yet authentic self."},
+            {"id": 54, "color": "綠色", "theme": "敞開/善意", "zh": "試著卸下武裝，允許外界的善意流進心中。", "en": "Disarm yourself and let outside kindness flow in."},
+            {"id": 55, "color": "黃色", "theme": "力量/原則", "zh": "你已經足夠強大，不再需要為了迎合群體而犧牲原則。", "en": "You are strong enough not to sacrifice principles to fit in."},
+            {"id": 56, "color": "紅色", "theme": "行動/接地", "zh": "把焦慮轉化為行動，去接觸大自然、運動與創作！", "en": "Turn anxiety into action: touch nature, exercise, and create!"},
+            {"id": 57, "color": "紅色", "theme": "安全感/臨在", "zh": "深深吸一口氣，告訴細胞：「此時此刻我很安全。」", "en": "Take a deep breath and tell your cells: \"I am safe right now.\""},
+            {"id": 58, "color": "紫色", "theme": "宇宙支持/連結", "zh": "宇宙萬物都在默默支持著你，你從未孤單一人。", "en": "The universe supports you quietly; you are never alone."},
+            {"id": 59, "color": "紫色", "theme": "勇氣/拓展", "zh": "慾望是靈魂渴望拓展的引擎，勇敢去追求它。", "en": "Desire is the engine of soul growth; pursue it bravely."},
+            {"id": 60, "color": "紅色", "theme": "豐盛/成功", "zh": "繁榮與成功對我是安全的，理直氣壯地擁抱財富吧。", "en": "Success is safe for me; embrace prosperity with confidence."},
+            {"id": 61, "color": "黃色", "theme": "影響力/光芒", "zh": "你的成功會成為別人的燈塔，帶動整體向上。", "en": "Your success becomes a beacon, inspiring others to rise."},
+            {"id": 62, "color": "綠色", "theme": "自愛/陪伴", "zh": "學會陪伴自己，你自己就是最棒的愛人。", "en": "Learn to stay with yourself; you are your best lover."},
+            {"id": 63, "color": "綠色", "theme": "幸運/允許", "zh": "你就是幸運兒，允許自己被高質量地愛著。", "en": "You are lucky; allow yourself to be loved deeply."},
+            {"id": 64, "color": "紫色", "theme": "頻率/吸引力", "zh": "提升自己的頻率，對的人自然會被你吸引而來。", "en": "Raise your frequency, and the right people will be drawn to you."},
+            {"id": 65, "color": "黃色", "theme": "自主/肯定", "zh": "收回幸福的遙控器，你自己就能給予自己認同。", "en": "Reclaim your happiness remote; validate yourself."},
+            {"id": 66, "color": "黃色", "theme": "獨立/照顧自己", "zh": "每個人都是獨立的個體，允許自己先過好生活。", "en": "Everyone is independent; allow yourself to live well first."},
+            {"id": 67, "color": "紅色", "theme": "家庭/轉化", "zh": "家庭給予了你所需的試煉，轉化它即是圓滿。", "en": "Family provides needed trials; transforming them brings fulfillment."},
+            {"id": 68, "color": "黃色", "theme": "光彩/獨特", "zh": "大方亮出你的光彩，世界正等著欣賞你的獨特。", "en": "Shine your light proudly; the world is waiting to see it."},
+            {"id": 69, "color": "綠色", "theme": "合作/開放", "zh": "更新防禦機制，現在是合作共贏的新時代。", "en": "Update your defense mechanisms; now is the era of win-win."},
+            {"id": 70, "color": "綠色", "theme": "真誠/共振", "zh": "做個真誠有力量的人，同頻者必然會與你共振。", "en": "Be authentic and strong; like-minded souls will resonate."},
+            {"id": 71, "color": "黃色", "theme": "行動/當下", "zh": "把急躁轉化為動力，去完成今天能做的一件小事。", "en": "Channel impatience into action; complete one small task today."},
+            {"id": 72, "color": "橙色", "theme": "放鬆/節奏", "zh": "放下對完美的執念，體驗張弛有度的生命節奏。", "en": "Release perfectionism and experience the natural rhythm of life."},
+            {"id": 73, "color": "橙色", "theme": "體驗/靈修", "zh": "好好體驗物質與情感，就是最棒的靈修。", "en": "Experiencing life and emotions fully is the highest spiritual practice."},
+            {"id": 74, "color": "黃色", "theme": "界線/表達", "zh": "學會建設性地表達憤怒，並堅定建立個人界線。", "en": "Express anger constructively and firmly set your boundaries."},
+            {"id": 75, "color": "黃色", "theme": "轉化/動力", "zh": "將壓抑的怒火，煉化為開創事業的強大動力。", "en": "Refine suppressed anger into momentum for your career."},
+            {"id": 76, "color": "黃色", "theme": "主導權/勇氣", "zh": "停止扮演受害者，拿回主導權並勇敢說不。", "en": "Stop playing the victim; reclaim control and say no bravely."},
+            {"id": 77, "color": "黃色", "theme": "專注/自我", "zh": "將過度關注他人的注意力，重新收回自己身上。", "en": "Shift your focus from others back to yourself."},
+            {"id": 78, "color": "橙色", "theme": "關係/和諧", "zh": "兩性之間可以建立和睦、尊重且充滿愛的關係。", "en": "Harmonious, respectful, and loving relationships are possible."},
+            {"id": 79, "color": "綠色", "theme": "釋放/原諒", "zh": "解開恩怨，今生的你不需要透過復仇尋求正義。", "en": "Release grudges; revenge is not needed for justice."},
+            {"id": 80, "color": "黃色", "theme": "獨立/突破", "zh": "允許怒火燒毀依賴心，讓自己真正走向獨立。", "en": "Let anger burn away dependency and lead you to independence."},
+            {"id": 81, "color": "紅色", "theme": "家族療癒/力量", "zh": "你有能力終結代代相傳的家庭暴力與冷暴力。", "en": "You have the power to end generations of family violence."},
+            {"id": 82, "color": "靛藍色", "theme": "覺察/釋放", "zh": "看穿靈魂劇本的安排，釋放對家庭角色的執念。", "en": "See through soul scripts and release family role obsessions."},
+            {"id": 83, "color": "綠色", "theme": "淨化/友誼", "zh": "憤怒能清空不值得的關係，為真朋友騰出空間。", "en": "Anger clears toxic bonds to make room for true friends."},
+            {"id": 84, "color": "黃色", "theme": "主動/社交", "zh": "將被動防衛提升為「主動篩選高品質朋友圈」。", "en": "Upgrade passive defense to actively choosing quality friends."},
+            {"id": 85, "color": "黃色", "theme": "力量/成就", "zh": "強者最好的報復，就是讓自己過得比以前更好。", "en": "The best revenge of the strong is living much better."},
+            {"id": 86, "color": "紅色", "theme": "能量流動/健康", "zh": "透過運動消耗體力，讓體內滯留的能量流動起來。", "en": "Use exercise to release trapped energy and let it flow."},
+            {"id": 87, "color": "紅色", "theme": "身體覺察/平靜", "zh": "感謝身體的警報訊號，然後優雅地關掉它。", "en": "Thank your body's alarm system, then turn it off gracefully."},
+            {"id": 88, "color": "黃色", "theme": "重生/轉化", "zh": "將破壞性的怒火，轉化為重塑新人生建構的巨浪。", "en": "Transform destructive anger into waves that reshape your life."},
+            {"id": 89, "color": "黃色", "theme": "力量/拓展", "zh": "能量從縮小轉為擴張，代表你正在找回力量。", "en": "Energy shifting from shrinking to expanding shows strength gained."},
+            {"id": 90, "color": "綠色", "theme": "放下/自由", "zh": "放過別人，本質上就是放過你自己。", "en": "Forgiving others is ultimately freeing yourself."},
+            {"id": 91, "color": "紫色", "theme": "信念/顯化", "zh": "改變內在信念，外在環境與體制也會隨之傾斜。", "en": "Change inner beliefs, and external environments will alter."},
+            {"id": 92, "color": "靛藍色", "theme": "洞察/同理", "zh": "看見他人挑剔背後，那顆渴望被愛的內在小孩。", "en": "See the inner child craving love behind critical behavior."},
+            {"id": 93, "color": "藍色", "theme": "溝通/溫柔", "zh": "你可以成為家族中第一個開啟溫柔對話的人。", "en": "You can be the first in your family to start gentle dialogues."},
+            {"id": 94, "color": "黃色", "theme": "獨立/滋養", "zh": "收回責怪，自己補充養分，成為自己的後盾。", "en": "Stop blaming; nurture yourself and be your own support."},
+            {"id": 95, "color": "藍色", "theme": "覺察/和諧", "zh": "不隨舊有的溝通習慣起舞，對立遊戲就玩不下去。", "en": "Don't dance to old habits, and conflict games will end."},
+            {"id": 96, "color": "紫色", "theme": "高維視角/祝福", "zh": "用更高的視角看待時代局限，並祝福他們的功課。", "en": "View generational limits from above and bless their lessons."},
+            {"id": 97, "color": "靛藍色", "theme": "接納/轉身", "zh": "面對不適合的圈子，不必批判，默默轉身離開即可。", "en": "No need to judge unfit circles; just quietly walk away."},
+            {"id": 98, "color": "綠色", "theme": "信任/連結", "zh": "給他人一次被信任的機會，也給自己一次連結的可能。", "en": "Give others a chance to be trusted, and yourself a chance to connect."},
+            {"id": 99, "color": "黃色", "theme": "專注/光芒", "zh": "收回對別人的關注，把時間花在讓你閃閃發亮的事上。", "en": "Refocus on yourself and invest time in what makes you shine."},
+            {"id": 100, "color": "綠色", "theme": "愛自己/接納", "zh": "停止內耗的審判！你做得很好，給自己一個擁抱。", "en": "Stop self-judgment! You did well; give yourself a hug."},
+            {"id": 101, "color": "靛藍色", "theme": "休息/溫柔", "zh": "神經過載時去睡個好覺，世界會立刻溫柔起來。", "en": "Sleep well when overwhelmed; the world will soften instantly."},
+            {"id": 102, "color": "紫色", "theme": "超越/臣服", "zh": "明白存在即合理，批判只會讓你困在三維戲劇裡。", "en": "Accept all existence; judgment traps you in 3D drama."},
+            {"id": 103, "color": "紫色", "theme": "謙遜/合作", "zh": "放下傲慢與裝腔作勢，輕鬆地與他人合作吧。", "en": "Drop arrogance and pretense; cooperate with ease."},
+            {"id": 104, "color": "紫色", "theme": "開放/繁榮", "zh": "擁抱變化與新想法，靈魂才能持續保持繁榮。", "en": "Embrace changes and new ideas to keep your soul thriving."},
+            {"id": 105, "color": "紫色", "theme": "彈性/自在", "zh": "保持開放與彈性，靈魂才能走得長遠與自在。", "en": "Stay open and flexible to travel far and comfortably."},
+            {"id": 106, "color": "紫色", "theme": "力量/溫柔", "zh": "真正的強者，敢於率先展現溫柔與善意。", "en": "Truly strong people dare to show softness first."},
+            {"id": 107, "color": "紫色", "theme": "溫柔/和解", "zh": "你可以在今天選擇用溫柔破冰，化解隔閡。", "en": "Choose to break the ice with gentleness today."},
+            {"id": 108, "color": "紫色", "theme": "真實/連結", "zh": "放下防禦，允許另一個靈魂平等地看見真實的你。", "en": "Drop defenses and let another soul see the real you as equal."},
+            {"id": 109, "color": "藍色", "theme": "界線/溝通", "zh": "明確表達界線，不需要透過冷暴力來溝通。", "en": "Express boundaries clearly without cold violence."},
+            {"id": 110, "color": "紫色", "theme": "慈悲/尊重", "zh": "對所有生命形式保持平等的尊重與慈悲。", "en": "Maintain equal respect and compassion for all life forms."},
+            {"id": 111, "color": "紅色", "theme": "接納/修練", "zh": "家庭是親自挑選的修練場，無需感到恥辱。", "en": "Family is your chosen practice ground; feel no shame."},
+            {"id": 112, "color": "綠色", "theme": "包容/友誼", "zh": "友誼無需贏得辯論，傾聽與包容比勝負更重要。", "en": "Friendship needs no debate; listening matters more than winning."},
+            {"id": 113, "color": "紫色", "theme": "神性/平凡", "zh": "在平凡與真誠中，看見生活裡的神性與美好。", "en": "See divinity and beauty within ordinary sincerity."},
+            {"id": 114, "color": "紫色", "theme": "接納/轉化", "zh": "抗拒只會讓痛苦加倍，先承認它才能改變它。", "en": "Resistance doubles pain; accept it first to change it."},
+            {"id": 115, "color": "橙色", "theme": "放鬆/堅韌", "zh": "放鬆肩頸，允許風吹過你，你不會被輕易吹倒。", "en": "Relax your shoulders; winds won't easily blow you down."},
+            {"id": 116, "color": "紫色", "theme": "和平/開悟", "zh": "意識到自己既是微塵也是宇宙，內在和平隨之降臨。", "en": "Realize you are both dust and cosmos; peace will arrive."},
+            {"id": 117, "color": "靛藍色", "theme": "智慧/遠見", "zh": "你的每一個決策，都帶著穿透時空的睿智與遠見。", "en": "Every decision carries wisdom that transcends time."},
+            {"id": 118, "color": "紫色", "theme": "進化/寬容", "zh": "明白關係是靈魂進化的鏡子，在愛中展現寬容。", "en": "Relationships mirror soul evolution; show tolerance in love."},
+            {"id": 119, "color": "紫色", "theme": "慈悲/平靜", "zh": "用智慧與慈悲擁抱恐懼，讓心回到平靜的家。", "en": "Enfold fears with wise compassion, bringing peace home."},
+            {"id": 120, "color": "紫色", "theme": "珍惜/自由", "zh": "珍惜當下相伴，允許每個人有不同的靈魂航道。", "en": "Treasure present bonds and allow diverse soul paths."},
+            {"id": 121, "color": "橙色", "theme": "創造力/靈感", "zh": "喚醒血脈中的創造力，將埋頭苦幹轉化為藝術靈感。", "en": "Awaken creative DNA; turn hard work into artistic inspiration."},
+            {"id": 122, "color": "橙色", "theme": "愛/活力", "zh": "不斷製造心靈驚喜與共振，讓愛保持新鮮活力。", "en": "Create soul surprises to keep love fresh and vibrant."},
+            {"id": 123, "color": "紫色", "theme": "奇蹟/靈感", "zh": "接收宇宙靈感的灌溉，生活處處皆是詩意與奇蹟。", "en": "Receive cosmic inspiration; life is full of poetry and miracles."},
+            {"id": 124, "color": "紫色", "theme": "神聖/創造力", "zh": "心靈與靈感之海相連，輕盈且充滿神聖創造力。", "en": "Connect with inspiration; remain light and creative."},
+            {"id": 125, "color": "紫色", "theme": "慈悲/事業", "zh": "慈悲的經營之道讓事業更寬廣，形成強大善循環。", "en": "Compassionate business creates a powerful virtuous cycle."},
+            {"id": 126, "color": "紫色", "theme": "自由/大愛", "zh": "慈悲擁抱所有靈魂的過往，重獲全然自由的愛。", "en": "Embrace past souls with compassion to regain free love."},
+            {"id": 127, "color": "紫色", "theme": "陪伴/光芒", "zh": "溫柔陪伴他人渡過低谷，成為別人生命中的光。", "en": "Accompany others through lows and be their light."},
+            {"id": 128, "color": "紫色", "theme": "慈悲/超越", "zh": "超越因果計較，以慈悲之心善待生命中每個過客。", "en": "Transcend karma calculations; treat all passersby with grace."},
+            {"id": 129, "color": "紫色", "theme": "釋懷/合一", "zh": "回到造物主慈悲懷抱，體驗靈魂徹底的釋懷。", "en": "Return to the Creator's embrace for ultimate soul relief."},
+            {"id": 130, "color": "紫色", "theme": "天職/神聖", "zh": "透過工作傳遞光與愛，每一天都在創造神聖價值。", "en": "Spread light through work, creating sacred value daily."},
+            {"id": 131, "color": "紅色", "theme": "神聖/家族", "zh": "勞動與創造是神聖的體驗，為家族賦予靈性意義。", "en": "Labor and creation are sacred, giving spiritual meaning."},
+            {"id": 132, "color": "紫色", "theme": "創造者/神性", "zh": "作為宇宙共同創造者，在職場中散發尊貴神性。", "en": "As a co-creator, radiate divine light at work."},
+            {"id": 133, "color": "紫色", "theme": "合一/修行", "zh": "共同在愛中修行，活出神聖合一的最佳版本。", "en": "Practice in love together to live the highest unity."},
+            {"id": 134, "color": "紫色", "theme": "真愛/純淨", "zh": "重新找回愛的神聖本質，清澈、純粹且充滿力量。", "en": "Rediscover love's sacred nature: clear and powerful."},
+            {"id": 135, "color": "紅色", "theme": "家族/覺醒", "zh": "家族歷史不再是苦難重複，而是神聖覺醒過程。", "en": "Family history is no longer suffering, but awakening."},
+            {"id": 136, "color": "紫色", "theme": "覺醒/連結", "zh": "在神聖連結中互相照見，共同走在覺醒大道上。", "en": "Reflect divinity in each other and awaken together."},
+            {"id": 137, "color": "紅色", "theme": "安全感/被愛", "zh": "覺知自己是被無條件深愛的孩子，充滿安全感。", "en": "Know you are unconditionally loved and completely safe."},
+            {"id": 138, "color": "紫色", "theme": "光芒/綻放", "zh": "恐懼被神聖光芒置換，生命綻放無與倫比的光彩。", "en": "Fear replaced by light allows life to bloom brilliantly."},
+            {"id": 139, "color": "紫色", "theme": "本質/光芒", "zh": "記起自己的本質，你本就是神聖光芒的一部分。", "en": "Remember your essence: you are part of the divine light."},
+            {"id": 140, "color": "紫色", "theme": "利他/事業", "zh": "將產品與服務灌注大愛，讓事業成為利益眾生的管道。", "en": "Infuse work with love, making your business a service."},
+            {"id": 141, "color": "紫色", "theme": "豐盛/大愛", "zh": "大愛的頻率讓事業格局擴大，福澤子孫與眾生。", "en": "Love expands your vision, blessing future generations."},
+            {"id": 142, "color": "紫色", "theme": "自由/解脫", "zh": "洗淨前世的情執契約，在大愛中重獲終極自由。", "en": "Cleanse old romantic bonds to gain ultimate freedom."},
+            {"id": 143, "color": "紫色", "theme": "避風港/力量", "zh": "成為周遭所有人心中，最溫暖有力量的靈魂避風港。", "en": "Become the warmest and strongest soul haven for others."},
+            {"id": 144, "color": "紫色", "theme": "本質/大愛", "zh": "生命本質就是大愛，你從愛而來，也終將回歸於愛。", "en": "Life's essence is love; you come from love and return to it."},
+            {"id": 145, "color": "紫色", "theme": "顯化/修行", "zh": "行住坐臥皆是修行，以輕鬆心態顯化神聖奇蹟。", "en": "Everyday actions are practice; manifest miracles with ease."},
+            {"id": 146, "color": "紫色", "theme": "覺醒/家族", "zh": "你的覺醒，直接將整條家族基因鏈提升至高頻維度。", "en": "Your awakening elevates the entire family lineage."},
+            {"id": 147, "color": "紫色", "theme": "智慧/平靜", "zh": "微笑看著生活起落，隨時準備給予智慧的引導。", "en": "Smile at life's ups and downs, ready to offer wisdom."},
+            {"id": 148, "color": "紫色", "theme": "當下/超越", "zh": "你已超越歷史的束縛，活在永恆且充滿力量的當下。", "en": "Transcend history and live in the powerful present."},
+            {"id": 149, "color": "紫色", "theme": "慈悲/合一", "zh": "眾生皆是兄弟姐妹，皆是過去親人與未來覺者。", "en": "All beings are kin: past family and future awakened ones."},
+            {"id": 150, "color": "紫色", "theme": "開悟/轉化", "zh": "恐懼與掙扎在開悟強光中，瞬間化為純淨光粒子。", "en": "Fear vanishes instantly into light under enlightenment."}
+        ];
+
+        // ==========================================
+        // 2. 七彩脈輪視覺與線上解牌設定表
+        // ==========================================
+        const chakraConfig = {
+            "紅色": {
+                chakra: "海底輪 · Root Chakra",
+                emoji: "❤️",
+                bgGradient: "radial-gradient(circle at 50% 25%, #7f1d1d 0%, #2a080c 60%, #090305 100%)",
+                orbColor: "rgba(244, 63, 94, 0.35)",
+                cardBg: "linear-gradient(165deg, #fff5f5 0%, #ffe4e6 100%)",
+                accentBar: "from-rose-500 to-red-600",
+                tagBg: "bg-rose-600",
+                quoteColor: "text-rose-500",
+                chakraDesc: "紅色對應海底輪，掌管生命力、安全感、家族根基與物質世界的顯化。當這張牌出現時，靈魂正在提醒你：你擁有紮根大地的力量，無須再透過討好或恐懼來換取生存空間。",
+                actionAdvice: "今天請把注意力帶回身體，雙腳踩穩地面深呼吸，喝一杯溫熱的水，或去大自然走走，告訴自己：「此時此刻，我是安全且被支持的。」"
+            },
+            "橙色": {
+                chakra: "臍輪 · Sacral Chakra",
+                emoji: "🧡",
+                bgGradient: "radial-gradient(circle at 50% 25%, #9a3412 0%, #2b1104 60%, #0a0502 100%)",
+                orbColor: "rgba(249, 115, 22, 0.35)",
+                cardBg: "linear-gradient(165deg, #fffaf5 0%, #ffedd5 100%)",
+                accentBar: "from-orange-400 to-amber-500",
+                tagBg: "bg-orange-500",
+                quoteColor: "text-orange-500",
+                chakraDesc: "橙色對應臍輪（生殖輪），掌管情感流動、親密關係、創造力與享受生命的喜悅。宇宙邀請你放下過度的緊繃與完美主義，允許自己輕鬆地接受愛與豐盛。",
+                actionAdvice: "今天允許自己做一件「純粹為了開心、不為任何目的」的小事，溫柔照顧內在小孩的感受，並欣然接受他人對你的讚美與善意。"
+            },
+            "黃色": {
+                chakra: "太陽神經叢 · Solar Plexus",
+                emoji: "💛",
+                bgGradient: "radial-gradient(circle at 50% 25%, #854d0e 0%, #261903 60%, #0a0802 100%)",
+                orbColor: "rgba(234, 179, 8, 0.32)",
+                cardBg: "linear-gradient(165deg, #fefce8 0%, #fef3c7 100%)",
+                accentBar: "from-amber-400 to-yellow-500",
+                tagBg: "bg-amber-500",
+                quoteColor: "text-amber-500",
+                chakraDesc: "黃色對應太陽神經叢，掌管個人力量、自信、健康界線與自主選擇權。這張牌提醒你收回交給他人的遙控器，你不需要拯救誰，只要堅定地活出自己的光芒。",
+                actionAdvice: "檢視今天是否有讓你感到消耗的人事物，練習溫和而堅定地設立界線，把寶貴的時間與專注力收回到自己身上。"
+            },
+            "綠色": {
+                chakra: "心輪 · Heart Chakra",
+                emoji: "💚",
+                bgGradient: "radial-gradient(circle at 50% 25%, #065f46 0%, #04241b 60%, #020c09 100%)",
+                orbColor: "rgba(16, 185, 129, 0.32)",
+                cardBg: "linear-gradient(165deg, #f2fcf8 0%, #d1fae5 100%)",
+                accentBar: "from-emerald-400 to-teal-500",
+                tagBg: "bg-emerald-600",
+                quoteColor: "text-emerald-500",
+                chakraDesc: "綠色對應心輪，掌管無條件的愛、慈悲、寬恕與自我接納。心輪的能量正在溫柔包覆你曾受過傷的角落，提醒你真正的愛不會帶來束縛，而是帶來自由與平靜。",
+                actionAdvice: "將雙手輕輕放在胸口心輪的位置，對自己說一聲「辛苦了，我愛你」。原諒自己無法做到完美，給自己一個溫暖的擁抱。"
+            },
+            "藍色": {
+                chakra: "喉輪 · Throat Chakra",
+                emoji: "💙",
+                bgGradient: "radial-gradient(circle at 50% 25%, #075985 0%, #061c29 60%, #02090f 100%)",
+                orbColor: "rgba(14, 165, 233, 0.35)",
+                cardBg: "linear-gradient(165deg, #f0f9ff 0%, #e0f2fe 100%)",
+                accentBar: "from-sky-400 to-blue-500",
+                tagBg: "bg-sky-600",
+                quoteColor: "text-sky-500",
+                chakraDesc: "藍色對應喉輪，掌管真實表達、溫柔溝通與內在平靜。當你不再隨舊有的對立情緒起舞，而是選擇用清晰且溫和的方式說出內心感受時，關係的冰山便會開始融化。",
+                actionAdvice: "今天在對話前先停頓兩秒，用「我感受到……」代替指責，真誠而平靜地表達你的想法與界線。"
+            },
+            "靛藍色": {
+                chakra: "眉心輪 · Third Eye Chakra",
+                emoji: "🌌",
+                bgGradient: "radial-gradient(circle at 50% 25%, #3730a3 0%, #0d0f2b 60%, #040512 100%)",
+                orbColor: "rgba(99, 102, 241, 0.38)",
+                cardBg: "linear-gradient(165deg, #eef2ff 0%, #e0e7ff 100%)",
+                accentBar: "from-indigo-500 to-blue-600",
+                tagBg: "bg-indigo-600",
+                quoteColor: "text-indigo-500",
+                chakraDesc: "靛藍色對應眉心輪，掌管直覺、洞察力、靈魂智慧與看穿表象的清晰眼界。你所經歷的每一次跌倒或焦慮，其實都是靈魂在累積智慧與跨越舒適圈的訊號。",
+                actionAdvice: "如果感到思緒過載，今天請減少滑手機與外界資訊干擾，提早休息睡個好覺，讓直覺與清晰智慧自然浮現。"
+            },
+            "紫色": {
+                chakra: "頂輪 · Crown Chakra",
+                emoji: "💜",
+                bgGradient: "radial-gradient(circle at 50% 25%, #6b21a8 0%, #1d082e 60%, #090310 100%)",
+                orbColor: "rgba(168, 85, 247, 0.38)",
+                cardBg: "linear-gradient(165deg, #faf5ff 0%, #f3e8ff 100%)",
+                accentBar: "from-purple-500 to-fuchsia-500",
+                tagBg: "bg-purple-600",
+                quoteColor: "text-purple-500",
+                chakraDesc: "紫色對應頂輪，掌管靈性覺醒、臣服、宇宙連結與高維慈悲。這張牌帶來強大的轉化能量：當你願意放下小我的執著與控制，宇宙萬物都會為你開啟最神聖的安排。",
+                actionAdvice: "在心中默念：「我願意放下擔憂，信任生命與宇宙的最高安排。」以輕盈、開放的心態迎接今天出現的每一個靈感。"
+            }
+        };
+
+        // ==========================================
+        // 3. Web Audio API 療癒頌缽與翻牌星光音效合成器 (無需外部檔案)
+        // ==========================================
+        class SoundSynthesizer {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // 播放 432Hz/528Hz 柔和頌缽泛音 (用於深呼吸引導)
+            playSingingBowl(freq = 432, duration = 3.2) {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    const now = this.ctx.currentTime;
+                    const harmonics = [1, 2, 2.75];
+                    const gains = [0.12, 0.04, 0.015];
+
+                    harmonics.forEach((ratio, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq * ratio, now);
+
+                        gain.gain.setValueAtTime(0.0001, now);
+                        gain.gain.exponentialRampToValueAtTime(gains[idx], now + 0.6);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + duration + 0.1);
+                    });
+                } catch (e) {}
+            }
+
+            // 播放星光豎琴音階 (用於翻牌與靜心完成)
+            playSparkleChime() {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    const now = this.ctx.currentTime;
+                    const notes = [528, 659.25, 783.99, 1046.5]; // C5 大調療癒音階
+                    notes.forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        const startTime = now + i * 0.09;
+                        osc.frequency.setValueAtTime(freq, startTime);
+
+                        gain.gain.setValueAtTime(0.0001, startTime);
+                        gain.gain.exponentialRampToValueAtTime(0.08, startTime + 0.05);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 1.4);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(startTime);
+                        osc.stop(startTime + 1.5);
+                    });
+                } catch (e) {}
+            }
+        }
+
+        const synth = new SoundSynthesizer();
+
+        // ==========================================
+        // 4. DOM 元素與狀態管理
+        // ==========================================
+        const ambientBg = document.getElementById('ambientBg');
+        const ambientGlowOrb = document.getElementById('ambientGlowOrb');
+        const breathSection = document.getElementById('breathSection');
+        const cardSection = document.getElementById('cardSection');
+        const breathOrb = document.getElementById('breathOrb');
+        const breathPhaseText = document.getElementById('breathPhaseText');
+        const breathCountText = document.getElementById('breathCountText');
+        const startDrawBtnContainer = document.getElementById('startDrawBtnContainer');
+        const startDrawBtn = document.getElementById('startDrawBtn');
+        const skipBreathBtn = document.getElementById('skipBreathBtn');
+        const cardContainer = document.getElementById('cardContainer');
+        const cardInner = document.getElementById('cardInner');
+        const cardFront = document.getElementById('cardFront');
+        const cardTopAccent = document.getElementById('cardTopAccent');
+        const flipHint = document.getElementById('flipHint');
+        const cardThemeTag = document.getElementById('cardThemeTag');
+        const cardIdTag = document.getElementById('cardIdTag');
+        const cardZhText = document.getElementById('cardZhText');
+        const cardEnText = document.getElementById('cardEnText');
+        const quoteIconTop = document.getElementById('quoteIconTop');
+        const quoteIconBottom = document.getElementById('quoteIconBottom');
+        const actionButtons = document.getElementById('actionButtons');
+
+        let isFastPace = false; // false = 標準(吸4停1.5吐4), true = Reels快節奏(吸2停0.8吐2)
+        let breathTimers = [];
+        let isCardFlipped = false;
+        let currentCard = null;
+        let forcedCardId = null; // 拍片指定選牌 ID
+        let drawHistory = JSON.parse(localStorage.getItem('rainbow_draw_history') || '[]');
+
+        // 初始化頁面
+        window.addEventListener('load', () => {
+            initParticles();
+            updateHistoryBadge();
+            startBreathingRitual();
+        });
+
+        // ==========================================
+        // 5. 深呼吸 3 次靜心儀式引擎
+        // ==========================================
+        function clearBreathTimers() {
+            breathTimers.forEach(t => clearTimeout(t));
+            breathTimers = [];
+        }
+
+        function startBreathingRitual() {
+            clearBreathTimers();
+            startDrawBtnContainer.classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
+            skipBreathBtn.classList.remove('hidden');
+
+            const inhaleMs = isFastPace ? 2000 : 3800;
+            const holdMs = isFastPace ? 800 : 1500;
+            const exhaleMs = isFastPace ? 2000 : 3800;
+            const cycleMs = inhaleMs + holdMs + exhaleMs;
+
+            function runSingleBreath(count) {
+                if (count > 3) {
+                    completeBreathingRitual();
+                    return;
+                }
+
+                // 吸氣
+                breathCountText.innerHTML = `${count} <span class="text-xl text-white/50 font-normal">/ 3</span>`;
+                breathPhaseText.innerText = '深深吸氣...';
+                breathOrb.style.transitionDuration = `${inhaleMs}ms`;
+                breathOrb.className = 'breath-orb inhale w-52 h-52 sm:w-56 sm:h-56 rounded-full border-2 flex flex-col items-center justify-center bg-gradient-to-br from-purple-900/40 via-fuchsia-900/30 to-slate-900/50 backdrop-blur-md relative';
+                synth.playSingingBowl(432, (inhaleMs + holdMs) / 1000);
+
+                // 屏息
+                const t1 = setTimeout(() => {
+                    breathPhaseText.innerText = '輕柔停頓...';
+                    breathOrb.style.transitionDuration = `${holdMs}ms`;
+                    breathOrb.classList.remove('inhale');
+                    breathOrb.classList.add('hold');
+                }, inhaleMs);
+
+                // 吐氣
+                const t2 = setTimeout(() => {
+                    breathPhaseText.innerText = '緩緩吐氣...';
+                    breathOrb.style.transitionDuration = `${exhaleMs}ms`;
+                    breathOrb.classList.remove('hold');
+                    breathOrb.classList.add('exhale');
+                    synth.playSingingBowl(324, exhaleMs / 1000);
+                }, inhaleMs + holdMs);
+
+                // 下一輪
+                const t3 = setTimeout(() => {
+                    runSingleBreath(count + 1);
+                }, cycleMs);
+
+                breathTimers.push(t1, t2, t3);
+            }
+
+            runSingleBreath(1);
+        }
+
+        function completeBreathingRitual() {
+            clearBreathTimers();
+            breathPhaseText.innerText = '靜心完成';
+            breathCountText.innerHTML = '✨';
+            breathOrb.classList.remove('inhale', 'hold');
+            breathOrb.classList.add('exhale');
+            synth.playSparkleChime();
+
+            skipBreathBtn.classList.add('hidden');
+            startDrawBtnContainer.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-3');
+        }
+
+        // 切換拍片快節奏 / 標準節奏
+        document.getElementById('paceToggleBtn').addEventListener('click', () => {
+            synth.init();
+            isFastPace = !isFastPace;
+            document.getElementById('paceLabel').innerText = isFastPace ? 'Reels快節奏' : '標準節奏';
+            showToast(isFastPace ? '已切換為 Reels 拍片快節奏 (2秒呼吸)' : '已切換為標準靜心節奏 (4秒呼吸)');
+            if (!breathSection.classList.contains('hidden')) {
+                startBreathingRitual();
+            }
+        });
+
+        // 音效開關
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            synth.muted = !synth.muted;
+            const icon = document.getElementById('soundIcon');
+            if (synth.muted) {
+                icon.className = 'fa-solid fa-volume-xmark text-slate-400';
+                showToast('已靜音');
+            } else {
+                synth.init();
+                synth.playSparkleChime();
+                icon.className = 'fa-solid fa-volume-high text-amber-300';
+                showToast('已開啟療癒頌缽音效');
+            }
+        });
+
+        // 進入抽牌階段
+        function enterCardStage() {
+            synth.init();
+            clearBreathTimers();
+            breathSection.classList.add('opacity-0', 'scale-95');
+            setTimeout(() => {
+                breathSection.classList.add('hidden');
+                cardSection.classList.remove('hidden');
+                cardSection.classList.add('flex');
+                setTimeout(() => {
+                    cardSection.classList.remove('opacity-0');
+                }, 40);
+            }, 450);
+
+            prepareCard();
+        }
+
+        startDrawBtn.addEventListener('click', enterCardStage);
+        skipBreathBtn.addEventListener('click', enterCardStage);
+
+        // ==========================================
+        // 6. 抽牌與 3D 翻牌邏輯
+        // ==========================================
+        function prepareCard() {
+            if (forcedCardId) {
+                currentCard = rainbowCards.find(c => c.id === forcedCardId) || rainbowCards[0];
+                forcedCardId = null; // 使用一次後自動清除指定，恢復隨機
+            } else {
+                const idx = Math.floor(Math.random() * rainbowCards.length);
+                currentCard = rainbowCards[idx];
+            }
+
+            const cfg = chakraConfig[currentCard.color] || chakraConfig["紫色"];
+
+            // 設定卡片正面視覺
+            cardFront.style.background = cfg.cardBg;
+            cardTopAccent.className = `absolute top-0 left-0 right-0 h-2 bg-gradient-to-r ${cfg.accentBar}`;
+            cardThemeTag.className = `px-3 py-1 rounded-full text-xs font-bold tracking-wide text-white shadow-sm flex items-center gap-1.5 truncate ${cfg.tagBg}`;
+            cardThemeTag.innerHTML = `<span>${cfg.emoji}</span> <span>${currentCard.theme}</span> · <span>${currentCard.color}</span>`;
+            cardIdTag.innerText = `#${String(currentCard.id).padStart(3, '0')}`;
+            cardZhText.innerText = currentCard.zh;
+            cardEnText.innerText = currentCard.en;
+            quoteIconTop.className = `fa-solid fa-quote-left text-2xl mb-2 opacity-25 ${cfg.quoteColor}`;
+            quoteIconBottom.className = `fa-solid fa-quote-right text-2xl mt-2 opacity-25 ${cfg.quoteColor}`;
+
+            isCardFlipped = false;
+            cardInner.classList.remove('is-flipped');
+            flipHint.classList.remove('opacity-0');
+            actionButtons.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        cardContainer.addEventListener('click', () => {
+            if (isCardFlipped) return;
+            isCardFlipped = true;
+            cardInner.classList.add('is-flipped');
+            flipHint.classList.add('opacity-0');
+            synth.playSparkleChime();
+
+            const cfg = chakraConfig[currentCard.color] || chakraConfig["紫色"];
+
+            // 切換全螢幕 7 色彩虹光暈背景
+            setTimeout(() => {
+                ambientBg.style.background = cfg.bgGradient;
+                ambientGlowOrb.style.background = `radial-gradient(circle, ${cfg.orbColor} 0%, transparent 70%)`;
+                actionButtons.classList.remove('opacity-0', 'pointer-events-none');
+            }, 250);
+
+            saveToHistory(currentCard);
+        });
+
+        // ==========================================
+        // 7. 複製祝福與重置循環
+        // ==========================================
+        document.getElementById('copyBtn').addEventListener('click', () => {
+            if (!currentCard) return;
+            const textToCopy = `🌈【每日彩虹卡靜心祝福】#${String(currentCard.id).padStart(3, '0')}\n✨ 主題：${currentCard.theme}（${currentCard.color}）\n\n「${currentCard.zh}」\n${currentCard.en}`;
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(textToCopy).then(() => showToast('✨ 已複製今日祝福！'));
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = textToCopy;
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast('✨ 已複製今日祝福！');
+            }
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            // 恢復初始靜謐紫光背景
+            ambientBg.style.background = 'radial-gradient(circle at 50% 28%, #2e1065 0%, #0f172a 75%, #070b14 100%)';
+            ambientGlowOrb.style.background = 'radial-gradient(circle, rgba(168, 85, 247, 0.28) 0%, transparent 70%)';
+
+            cardSection.classList.add('opacity-0');
+            actionButtons.classList.add('opacity-0', 'pointer-events-none');
+
+            setTimeout(() => {
+                cardSection.classList.add('hidden');
+                cardSection.classList.remove('flex');
+                breathSection.classList.remove('hidden', 'scale-95');
+                setTimeout(() => {
+                    breathSection.classList.remove('opacity-0');
+                    startBreathingRitual();
+                }, 40);
+            }, 450);
+        });
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            toast.classList.remove('hidden-toast');
+            setTimeout(() => toast.classList.add('hidden-toast'), 2600);
+        }
+
+        // ==========================================
+        // 8. 線上解牌與脈輪指引 Modal
+        // ==========================================
+        const guideModal = document.getElementById('guideModal');
+        document.getElementById('guideBtn').addEventListener('click', () => {
+            if (!currentCard) return;
+            const cfg = chakraConfig[currentCard.color] || chakraConfig["紫色"];
+            const badge = document.getElementById('guideColorBadge');
+            badge.className = `px-3 py-1 rounded-full text-xs font-bold text-white ${cfg.tagBg}`;
+            badge.innerText = `${cfg.emoji} ${currentCard.color} · ${currentCard.theme}`;
+            document.getElementById('guideChakraName').innerText = cfg.chakra;
+            document.getElementById('guideQuotePreview').innerText = `「${currentCard.zh}」`;
+            document.getElementById('guideChakraDesc').innerText = cfg.chakraDesc;
+            document.getElementById('guideActionAdvice').innerText = cfg.actionAdvice;
+
+            guideModal.classList.remove('hidden');
+            guideModal.classList.add('flex');
+        });
+
+        document.getElementById('closeGuideBtn').addEventListener('click', () => {
+            guideModal.classList.add('hidden');
+            guideModal.classList.remove('flex');
+        });
+
+        // ==========================================
+        // 9. 抽牌歷史紀錄 (LocalStorage)
+        // ==========================================
+        function saveToHistory(card) {
+            const now = new Date();
+            const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            drawHistory.unshift({ ...card, time: timeStr });
+            if (drawHistory.length > 30) drawHistory.pop();
+            localStorage.setItem('rainbow_draw_history', JSON.stringify(drawHistory));
+            updateHistoryBadge();
+        }
+
+        function updateHistoryBadge() {
+            const badge = document.getElementById('historyBadge');
+            if (drawHistory.length > 0) {
+                badge.innerText = drawHistory.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        const historyModal = document.getElementById('historyModal');
+        document.getElementById('historyBtn').addEventListener('click', () => {
+            const list = document.getElementById('historyList');
+            if (drawHistory.length === 0) {
+                list.innerHTML = `<p class="text-center text-slate-400 text-sm py-8">尚無抽牌紀錄，先完成一次靜心抽牌吧 ✨</p>`;
+            } else {
+                list.innerHTML = drawHistory.map(item => {
+                    const cfg = chakraConfig[item.color] || chakraConfig["紫色"];
+                    return `
+                        <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+                            <div class="flex justify-between items-center text-[11px] text-slate-400 mb-1">
+                                <span class="px-2 py-0.5 rounded-full text-white font-semibold ${cfg.tagBg}">${cfg.emoji} ${item.color} · ${item.theme}</span>
+                                <span>${item.time}</span>
+                            </div>
+                            <p class="text-sm font-serif-tc text-slate-100 leading-snug mt-1">${item.zh}</p>
+                        </div>
+                    `;
+                }).join('');
+            }
+            historyModal.classList.remove('hidden');
+            historyModal.classList.add('flex');
+        });
+
+        document.getElementById('closeHistoryBtn').addEventListener('click', () => {
+            historyModal.classList.add('hidden');
+            historyModal.classList.remove('flex');
+        });
+
+        document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+            drawHistory = [];
+            localStorage.removeItem('rainbow_draw_history');
+            updateHistoryBadge();
+            document.getElementById('historyList').innerHTML = `<p class="text-center text-slate-400 text-sm py-8">紀錄已清空</p>`;
+        });
+
+        // ==========================================
+        // 10. Reels 拍片專用指定選牌器 (點擊頂部星星開啟)
+        // ==========================================
+        const filmingModal = document.getElementById('filmingModal');
+        const filmingCardList = document.getElementById('filmingCardList');
+
+        function renderFilmingCards(filterColor = 'ALL') {
+            const filtered = filterColor === 'ALL' ? rainbowCards : rainbowCards.filter(c => c.color === filterColor);
+            filmingCardList.innerHTML = filtered.map(c => {
+                const cfg = chakraConfig[c.color] || chakraConfig["紫色"];
+                return `
+                    <button onclick="selectFilmingCard(${c.id})" class="w-full text-left p-2.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 transition flex items-start gap-2.5">
+                        <span class="px-2 py-0.5 rounded text-[11px] font-bold text-white shrink-0 mt-0.5 ${cfg.tagBg}">#${String(c.id).padStart(3, '0')} ${c.color}</span>
+                        <div class="min-w-0">
+                            <div class="text-[11px] text-amber-200/80 font-medium">${c.theme}</div>
+                            <div class="text-xs text-slate-200 truncate">${c.zh}</div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.selectFilmingCard = function(id) {
+            forcedCardId = id;
+            filmingModal.classList.add('hidden');
+            filmingModal.classList.remove('flex');
+            showToast(`🎬 已鎖定第 #${String(id).padStart(3, '0')} 號牌，請開始錄影！`);
+            if (!cardSection.classList.contains('hidden')) {
+                prepareCard();
+            }
+        };
+
+        document.getElementById('secretFilmingTrigger').addEventListener('click', () => {
+            renderFilmingCards('ALL');
+            filmingModal.classList.remove('hidden');
+            filmingModal.classList.add('flex');
+        });
+
+        document.getElementById('closeFilmingBtn').addEventListener('click', () => {
+            filmingModal.classList.add('hidden');
+            filmingModal.classList.remove('flex');
+        });
+
+        document.querySelectorAll('.filter-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-chip').forEach(b => {
+                    b.className = 'filter-chip px-2.5 py-1 rounded-full text-xs bg-white/10 text-slate-200';
+                });
+                btn.className = 'filter-chip px-2.5 py-1 rounded-full text-xs bg-amber-400 text-slate-900 font-bold';
+                renderFilmingCards(btn.dataset.color);
+            });
+        });
+
+        // ==========================================
+        // 11. 背景漂浮金色星塵 Canvas
+        // ==========================================
+        function initParticles() {
+            const canvas = document.getElementById('particleCanvas');
+            const ctx = canvas.getContext('2d');
+
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            resize();
+            window.addEventListener('resize', resize);
+
+            const particles = Array.from({ length: 42 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                r: Math.random() * 2 + 0.6,
+                alpha: Math.random() * 0.5 + 0.15,
+                vx: (Math.random() - 0.5) * 0.25,
+                vy: -Math.random() * 0.35 - 0.1,
+                isGold: Math.random() > 0.65
+            }));
+
+            function loop() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach(p => {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fillStyle = p.isGold
+                        ? `rgba(253, 224, 71, ${p.alpha})`
+                        : `rgba(255, 255, 255, ${p.alpha})`;
+                    ctx.fill();
+
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    if (p.y < -5) { p.y = canvas.height + 5; p.x = Math.random() * canvas.width; }
+                    if (p.x < -5) p.x = canvas.width + 5;
+                    if (p.x > canvas.width + 5) p.x = -5;
+                });
+                requestAnimationFrame(loop);
+            }
+            loop();
+        }
+    </script>
+</body>
+</html>
